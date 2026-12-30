@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { 
   Plus, 
   Edit, 
@@ -29,6 +29,7 @@ import {
 } from 'lucide-react';
 import { mockUtilisateurs } from '../../data/mockData';
 import { Utilisateur } from '../../types';
+import { supabase } from '../../lib/supabase';
 import { Modal } from '../Common/Modal';
 import { Button } from '../Common/Button';
 import { StatusBadge } from '../Common/StatusBadge';
@@ -52,7 +53,31 @@ interface ParametreSecurite {
 }
 
 export const Utilisateurs: React.FC = () => {
-  const [utilisateurs, setUtilisateurs] = useState<Utilisateur[]>(mockUtilisateurs);
+  const [utilisateurs, setUtilisateurs] = useState<Utilisateur[]>([]);
+
+  const mapUtilisateur = (row: any): Utilisateur => ({
+    id: row.id,
+    nom: row.nom,
+    prenom: row.prenom,
+    email: row.email,
+    role: row.role,
+    dernierConnexion: row.derniere_connexion || row.dernierConnexion || '',
+    actif: Boolean(row.actif),
+    permissions: row.permissions || [],
+  });
+
+  const loadUtilisateurs = async () => {
+    const { data, error } = await supabase.from('utilisateurs').select('*').order('nom');
+    if (error) {
+      setUtilisateurs(mockUtilisateurs);
+      return;
+    }
+    setUtilisateurs((data || []).map(mapUtilisateur));
+  };
+
+  useEffect(() => {
+    loadUtilisateurs();
+  }, []);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
   const [isSecurityModalOpen, setIsSecurityModalOpen] = useState(false);
@@ -173,16 +198,18 @@ export const Utilisateurs: React.FC = () => {
     setIsHistoryModalOpen(true);
   };
 
-  const handleDelete = (id: string) => {
+  const handleDelete = async (id: string) => {
     if (confirm('Êtes-vous sûr de vouloir supprimer cet utilisateur ?')) {
-      setUtilisateurs(utilisateurs.filter(u => u.id !== id));
+      await supabase.from('utilisateurs').delete().eq('id', id);
+      await loadUtilisateurs();
     }
   };
 
-  const toggleUserStatus = (id: string) => {
-    setUtilisateurs(utilisateurs.map(u => 
-      u.id === id ? { ...u, actif: !u.actif } : u
-    ));
+  const toggleUserStatus = async (id: string) => {
+    const current = utilisateurs.find(u => u.id === id);
+    if (!current) return;
+    await supabase.from('utilisateurs').update({ actif: !current.actif }).eq('id', id);
+    await loadUtilisateurs();
   };
 
   const resetPassword = (id: string) => {
@@ -218,7 +245,7 @@ export const Utilisateurs: React.FC = () => {
     alert('Copié dans le presse-papiers');
   };
 
-  const handleSave = (formData: FormData) => {
+  const handleSave = async (formData: FormData) => {
     const selectedPermissions = permissions
       .filter(p => formData.get(`permission_${p.id}`))
       .map(p => p.id);
@@ -234,11 +261,22 @@ export const Utilisateurs: React.FC = () => {
       permissions: selectedPermissions
     };
 
+    const payload = {
+      nom: utilisateurData.nom,
+      prenom: utilisateurData.prenom,
+      email: utilisateurData.email,
+      role: utilisateurData.role,
+      derniere_connexion: utilisateurData.dernierConnexion,
+      actif: utilisateurData.actif,
+      permissions: utilisateurData.permissions,
+    };
+
     if (editingUtilisateur) {
-      setUtilisateurs(utilisateurs.map(u => u.id === editingUtilisateur.id ? utilisateurData : u));
+      await supabase.from('utilisateurs').update(payload).eq('id', editingUtilisateur.id);
     } else {
-      setUtilisateurs([...utilisateurs, utilisateurData]);
+      await supabase.from('utilisateurs').insert(payload);
     }
+    await loadUtilisateurs();
     
     setIsModalOpen(false);
     setEditingUtilisateur(null);

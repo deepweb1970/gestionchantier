@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { 
   Plus, 
   Edit, 
@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { Modal } from '../Common/Modal';
 import { Button } from '../Common/Button';
+import { supabase } from '../../lib/supabase';
 
 interface ParametresHeuresSup {
   id: string;
@@ -82,7 +83,36 @@ const mockParametres: ParametresHeuresSup[] = [
 ];
 
 export const ParametresHeuresSup: React.FC = () => {
-  const [parametres, setParametres] = useState<ParametresHeuresSup[]>(mockParametres);
+  const [parametres, setParametres] = useState<ParametresHeuresSup[]>([]);
+
+  const mapParametre = (row: any): ParametresHeuresSup => ({
+    id: row.id,
+    nom: row.nom,
+    description: row.description || '',
+    seuilHeuresNormales: Number(row.seuil_heures_normales ?? row.seuilHeuresNormales ?? 8),
+    tauxMajorationSup: Number(row.taux_majoration_sup ?? row.tauxMajorationSup ?? 0),
+    seuilHeuresExceptionnelles: Number(row.seuil_heures_exceptionnelles ?? row.seuilHeuresExceptionnelles ?? 10),
+    tauxMajorationExceptionnelles: Number(row.taux_majoration_exceptionnelles ?? row.tauxMajorationExceptionnelles ?? 0),
+    joursTravaillesSemaine: Number(row.jours_travailles_semaine ?? row.joursTravaillesSemaine ?? 5),
+    heuresMaxJour: Number(row.heures_max_jour ?? row.heuresMaxJour ?? 10),
+    heuresMaxSemaine: Number(row.heures_max_semaine ?? row.heuresMaxSemaine ?? 48),
+    actif: Boolean(row.actif),
+    createdAt: row.created_at || row.createdAt || '',
+    updatedAt: row.updated_at || row.updatedAt || '',
+  });
+
+  const loadParametres = async () => {
+    const { data, error } = await supabase.from('parametres_heures_sup').select('*').order('nom');
+    if (error) {
+      setParametres(mockParametres);
+      return;
+    }
+    setParametres((data || []).map(mapParametre));
+  };
+
+  useEffect(() => {
+    loadParametres();
+  }, []);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isSimulationModalOpen, setIsSimulationModalOpen] = useState(false);
   const [editingParametre, setEditingParametre] = useState<ParametresHeuresSup | null>(null);
@@ -98,39 +128,41 @@ export const ParametresHeuresSup: React.FC = () => {
     setIsSimulationModalOpen(true);
   };
 
-  const handleDelete = (id: string) => {
+  const handleDelete = async (id: string) => {
     if (confirm('Êtes-vous sûr de vouloir supprimer cette configuration ?')) {
-      setParametres(parametres.filter(p => p.id !== id));
+      await supabase.from('parametres_heures_sup').delete().eq('id', id);
+      await loadParametres();
     }
   };
 
-  const handleToggleActif = (id: string) => {
-    setParametres(parametres.map(p => {
-      if (p.id === id) {
-        // Si on active ce paramètre, désactiver tous les autres
-        if (!p.actif) {
-          setParametres(prev => prev.map(param => ({ ...param, actif: param.id === id })));
-          return { ...p, actif: true };
-        }
-        return { ...p, actif: false };
-      }
-      return p;
-    }));
+  const handleToggleActif = async (id: string) => {
+    const current = parametres.find(p => p.id === id);
+    if (!current) return;
+    if (!current.actif) {
+      await Promise.all(parametres.map(p => supabase.from('parametres_heures_sup').update({ actif: p.id === id }).eq('id', p.id)));
+    } else {
+      await supabase.from('parametres_heures_sup').update({ actif: false }).eq('id', id);
+    }
+    await loadParametres();
   };
 
-  const handleDuplicate = (parametre: ParametresHeuresSup) => {
-    const nouveauParametre: ParametresHeuresSup = {
-      ...parametre,
-      id: Date.now().toString(),
+  const handleDuplicate = async (parametre: ParametresHeuresSup) => {
+    await supabase.from('parametres_heures_sup').insert({
       nom: `${parametre.nom} (Copie)`,
+      description: parametre.description,
+      seuil_heures_normales: parametre.seuilHeuresNormales,
+      taux_majoration_sup: parametre.tauxMajorationSup,
+      seuil_heures_exceptionnelles: parametre.seuilHeuresExceptionnelles,
+      taux_majoration_exceptionnelles: parametre.tauxMajorationExceptionnelles,
+      jours_travailles_semaine: parametre.joursTravaillesSemaine,
+      heures_max_jour: parametre.heuresMaxJour,
+      heures_max_semaine: parametre.heuresMaxSemaine,
       actif: false,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString()
-    };
-    setParametres([...parametres, nouveauParametre]);
+    });
+    await loadParametres();
   };
 
-  const handleSave = (formData: FormData) => {
+  const handleSave = async (formData: FormData) => {
     const parametreData: ParametresHeuresSup = {
       id: editingParametre?.id || Date.now().toString(),
       nom: formData.get('nom') as string,
@@ -147,11 +179,25 @@ export const ParametresHeuresSup: React.FC = () => {
       updatedAt: new Date().toISOString()
     };
 
+    const payload = {
+      nom: parametreData.nom,
+      description: parametreData.description,
+      seuil_heures_normales: parametreData.seuilHeuresNormales,
+      taux_majoration_sup: parametreData.tauxMajorationSup,
+      seuil_heures_exceptionnelles: parametreData.seuilHeuresExceptionnelles,
+      taux_majoration_exceptionnelles: parametreData.tauxMajorationExceptionnelles,
+      jours_travailles_semaine: parametreData.joursTravaillesSemaine,
+      heures_max_jour: parametreData.heuresMaxJour,
+      heures_max_semaine: parametreData.heuresMaxSemaine,
+      actif: parametreData.actif,
+    };
+
     if (editingParametre) {
-      setParametres(parametres.map(p => p.id === editingParametre.id ? parametreData : p));
+      await supabase.from('parametres_heures_sup').update(payload).eq('id', editingParametre.id);
     } else {
-      setParametres([...parametres, parametreData]);
+      await supabase.from('parametres_heures_sup').insert(payload);
     }
+    await loadParametres();
     
     setIsModalOpen(false);
     setEditingParametre(null);

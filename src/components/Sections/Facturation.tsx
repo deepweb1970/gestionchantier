@@ -191,7 +191,7 @@ export const Facturation: React.FC = () => {
       id: editingFacture?.id || Date.now().toString(),
       numero: formData.get('numero') as string,
       clientId: clientId,
-      chantierId: chantierId || undefined,
+      chantierId: chantierId,
       dateEmission: formData.get('dateEmission') as string,
       dateEcheance: formData.get('dateEcheance') as string,
       montantHT: totals.montantHT,
@@ -204,7 +204,7 @@ export const Facturation: React.FC = () => {
     if (editingFacture?.id) {
       factureService.update(editingFacture.id, factureData).then(() => refreshFactures());
     } else {
-      factureService.create(factureData).then(() => refreshFactures());
+      factureService.create(factureData, items.map(({ id, ...item }) => item)).then(() => refreshFactures());
     }
     
     setIsModalOpen(false);

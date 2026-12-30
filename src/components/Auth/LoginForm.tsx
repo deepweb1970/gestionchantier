@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { Button } from '../Common/Button';
 import { useAuth } from './AuthProvider';
+import { isLocalMode } from '../../lib/supabase';
 
 export const LoginForm: React.FC = () => {
   const [email, setEmail] = useState('');
@@ -33,6 +34,12 @@ export const LoginForm: React.FC = () => {
   return (
     <div className="bg-white p-8 rounded-lg shadow-md w-full max-w-md">
       <h2 className="text-2xl font-bold text-gray-800 mb-6 text-center">Connexion</h2>
+
+      {isLocalMode && (
+        <div className="mb-4 p-3 bg-blue-50 border border-blue-100 rounded-md text-sm text-blue-800">
+          Mode démonstration. Compte : <strong>admin@chantier.com</strong> / <strong>chantier</strong>
+        </div>
+      )}
       
       {error && (
         <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-md flex items-start">

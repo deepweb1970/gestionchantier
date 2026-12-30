@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { 
   Plus, 
   Edit, 
@@ -35,6 +35,7 @@ import { PetitMateriel, PretPetitMateriel, Ouvrier, Chantier } from '../../types
 import { useRealtimeSupabase } from '../../hooks/useRealtimeSupabase';
 import { ouvrierService } from '../../services/ouvrierService';
 import { chantierService } from '../../services/chantierService';
+import { PetitMaterielService, PretPetitMaterielService } from '../../services/petitMaterielService';
 import { Modal } from '../Common/Modal';
 import { Button } from '../Common/Button';
 import { StatusBadge } from '../Common/StatusBadge';
@@ -193,8 +194,25 @@ const mockPrets: PretPetitMateriel[] = [
 ];
 
 export const PetitMaterielSection: React.FC = () => {
-  const [petitMateriel, setPetitMateriel] = useState<PetitMateriel[]>(mockPetitMateriel);
-  const [prets, setPrets] = useState<PretPetitMateriel[]>(mockPrets);
+  const [petitMateriel, setPetitMateriel] = useState<PetitMateriel[]>([]);
+  const [prets, setPrets] = useState<PretPetitMateriel[]>([]);
+
+  const reloadPetitMateriel = async () => {
+    const [items, loans] = await Promise.all([
+      PetitMaterielService.getAll(),
+      PretPetitMaterielService.getAll(),
+    ]);
+    setPetitMateriel(items);
+    setPrets(loans);
+  };
+
+  useEffect(() => {
+    reloadPetitMateriel().catch((error) => {
+      console.error('Erreur de chargement du petit matériel:', error);
+      setPetitMateriel(mockPetitMateriel);
+      setPrets(mockPrets);
+    });
+  }, []);
   
   const { data: ouvriers } = useRealtimeSupabase<Ouvrier>({
     table: 'ouvriers',
@@ -258,13 +276,14 @@ export const PetitMaterielSection: React.FC = () => {
     setIsRetourModalOpen(true);
   };
 
-  const handleDelete = (id: string) => {
+  const handleDelete = async (id: string) => {
     if (confirm('Êtes-vous sûr de vouloir supprimer ce petit matériel ?')) {
-      setPetitMateriel(petitMateriel.filter(m => m.id !== id));
+      await PetitMaterielService.delete(id);
+      await reloadPetitMateriel();
     }
   };
 
-  const handleSave = (formData: FormData) => {
+  const handleSave = async (formData: FormData) => {
     const materielData: PetitMateriel = {
       id: editingMateriel?.id || Date.now().toString(),
       nom: formData.get('nom') as string,
@@ -291,16 +310,17 @@ export const PetitMaterielSection: React.FC = () => {
     };
 
     if (editingMateriel) {
-      setPetitMateriel(petitMateriel.map(m => m.id === editingMateriel.id ? materielData : m));
+      await PetitMaterielService.update(editingMateriel.id, materielData);
     } else {
-      setPetitMateriel([...petitMateriel, materielData]);
+      await PetitMaterielService.create(materielData);
     }
+    await reloadPetitMateriel();
     
     setIsModalOpen(false);
     setEditingMateriel(null);
   };
 
-  const handleSavePret = (formData: FormData) => {
+  const handleSavePret = async (formData: FormData) => {
     if (!selectedMateriel) return;
 
     const quantitePretee = parseInt(formData.get('quantite') as string);
@@ -322,19 +342,18 @@ export const PetitMaterielSection: React.FC = () => {
       petitMaterielNom: selectedMateriel.nom
     };
 
-    // Mettre à jour les quantités
-    setPetitMateriel(petitMateriel.map(m => 
-      m.id === selectedMateriel.id 
-        ? { ...m, quantiteDisponible: m.quantiteDisponible - quantitePretee, statut: m.quantiteDisponible - quantitePretee === 0 ? 'prete' : m.statut }
-        : m
-    ));
-
-    setPrets([...prets, pretData]);
+    const quantiteDisponible = selectedMateriel.quantiteDisponible - quantitePretee;
+    await PretPetitMaterielService.create(pretData);
+    await PetitMaterielService.update(selectedMateriel.id, {
+      quantiteDisponible,
+      statut: quantiteDisponible === 0 ? 'prete' : selectedMateriel.statut,
+    });
+    await reloadPetitMateriel();
     setIsPretModalOpen(false);
     setSelectedMateriel(null);
   };
 
-  const handleSaveRetour = (formData: FormData) => {
+  const handleSaveRetour = async (formData: FormData) => {
     if (!selectedPret) return;
 
     const quantiteRetournee = parseInt(formData.get('quantiteRetournee') as string);
@@ -349,23 +368,21 @@ export const PetitMaterielSection: React.FC = () => {
       notes: (selectedPret.notes || '') + '\n' + (formData.get('notesRetour') as string)
     };
 
-    setPrets(prets.map(p => p.id === selectedPret.id ? updatedPret : p));
+    await PretPetitMaterielService.update(selectedPret.id, updatedPret);
 
-    // Mettre à jour les quantités du matériel
     const materiel = petitMateriel.find(m => m.id === selectedPret.petitMaterielId);
     if (materiel) {
       const nouvelleQuantiteDisponible = materiel.quantiteDisponible + quantiteRetournee;
       const nouveauStatut = etatRetour === 'perdu' ? 'perdu' : 
                            nouvelleQuantiteDisponible === materiel.quantiteStock ? 'disponible' : 
                            materiel.statut;
-
-      setPetitMateriel(petitMateriel.map(m => 
-        m.id === selectedPret.petitMaterielId 
-          ? { ...m, quantiteDisponible: nouvelleQuantiteDisponible, statut: nouveauStatut }
-          : m
-      ));
+      await PetitMaterielService.update(materiel.id, {
+        quantiteDisponible: nouvelleQuantiteDisponible,
+        statut: nouveauStatut,
+      });
     }
 
+    await reloadPetitMateriel();
     setIsRetourModalOpen(false);
     setSelectedPret(null);
   };

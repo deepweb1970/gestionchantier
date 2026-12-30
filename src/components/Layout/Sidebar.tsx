@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Building2, Image, Users, Wrench, UserCheck, FileText, Clock, BarChart3, Shield, Calendar, Menu, X, Settings, UserCog, LogOut, Bell, HelpCircle, PenTool as Tool } from 'lucide-react';
+import { Building2, Image, Users, Wrench, UserCheck, FileText, Clock, BarChart3, Shield, Calendar, Menu, X, Settings, UserCog, LogOut, Bell, HelpCircle, PenTool as Tool, LayoutDashboard, BookOpen, ClipboardList } from 'lucide-react';
 import { Package } from 'lucide-react';
 import { useAuth } from '../Auth/AuthProvider';
 
@@ -11,13 +11,16 @@ interface SidebarProps {
 }
 
 const menuItems = [
+  { id: 'dashboard', label: 'Tableau de bord', icon: LayoutDashboard },
   { id: 'chantiers', label: 'Chantiers', icon: Building2 },
+  { id: 'journal', label: 'Journal', icon: BookOpen },
   { id: 'photos', label: 'Photos', icon: Image },
   { id: 'ouvriers', label: 'Ouvriers', icon: Users },
   { id: 'materiel', label: 'Matériel', icon: Wrench },
   { id: 'maintenance', label: 'Maintenance', icon: Tool },
   { id: 'petit-materiel', label: 'Petit Matériel', icon: Package },
   { id: 'clients', label: 'Clients', icon: UserCheck },
+  { id: 'devis', label: 'Devis', icon: ClipboardList },
   { id: 'facturation', label: 'Facturation', icon: FileText },
   { id: 'heures', label: 'Saisie Heures', icon: Clock },
   { id: 'rapports', label: 'Rapports', icon: BarChart3 },
@@ -109,7 +112,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 </div>
                 <div className="ml-2 text-left">
                   <p className="text-sm font-medium text-gray-700">{user?.email}</p>
-                  <p className="text-xs text-gray-500">Administrateur</p>
+                  <p className="text-xs text-gray-500">{user?.user_metadata?.role === 'manager' ? 'Manager' : user?.user_metadata?.role === 'employe' ? 'Employé' : 'Administrateur'}</p>
                 </div>
               </button>
               
