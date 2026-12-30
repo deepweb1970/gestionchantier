@@ -36,7 +36,7 @@ export const Dashboard: React.FC = () => {
   }, []);
 
   // Récupérer les données en temps réel
-  const { data: clients, loading: clientsLoading } = useRealtimeSupabase({
+  const { data: clients } = useRealtimeSupabase({
     table: 'clients',
     fetchFunction: clientService.getAll
   });
@@ -61,7 +61,7 @@ export const Dashboard: React.FC = () => {
     fetchFunction: materielService.getAll
   });
   
-  const { data: factures, loading: facturesLoading } = useRealtimeSupabase({
+  const { data: factures } = useRealtimeSupabase({
     table: 'factures',
     fetchFunction: factureService.getAll
   });
@@ -69,28 +69,14 @@ export const Dashboard: React.FC = () => {
   // Calculer les statistiques en temps réel
   const chantiersActifs = (chantiers || []).filter(c => c.statut === 'actif').length;
   const ouvriersDisponibles = (ouvriers || []).filter(o => o.statut === 'actif').length;
-  const materielDisponible = (materiel || []).filter(m => m.statut === 'disponible').length;
   const materielEnService = (materiel || []).filter(m => m.statut === 'en_service').length;
   const totalHeuresTravaillees = (saisiesHeures || []).reduce((sum, s) => 
     sum + s.heuresNormales + s.heuresSupplementaires + (s.heuresExceptionnelles || 0), 0);
-  const facturesEnAttente = (factures || []).filter(f => f.statut === 'envoyee').length;
-  
-  // Calculer le taux d'utilisation moyen du matériel
-  const avgMaterielUtilization = (materiel || []).length > 0 
-    ? (materiel || []).reduce((sum, m) => sum + (m.utilizationRate || 0), 0) / (materiel || []).length 
-    : 0;
-    
-  // Calculer le total des heures ouvriers et matériel sur les chantiers
-  const totalHeuresOuvriers = (chantiers || []).reduce((sum, c) => sum + (c.heuresOuvriersTotal || 0), 0);
-  const totalHeuresMateriel = (chantiers || []).reduce((sum, c) => sum + (c.heuresMaterielTotal || 0), 0);
-  const totalCoutMainOeuvre = (chantiers || []).reduce((sum, c) => sum + (c.coutMainOeuvre || 0), 0);
-  const totalCoutMateriel = (chantiers || []).reduce((sum, c) => sum + (c.coutMateriel || 0), 0);
-
   const stats = [
     {
       title: 'Chantiers Actifs',
       value: chantiersActifs.toString(),
-      change: '+2',
+      change: `${(chantiers || []).length} chantiers`,
       changeType: 'positive',
       icon: Building2,
       color: 'bg-blue-500',
@@ -99,8 +85,8 @@ export const Dashboard: React.FC = () => {
     {
       title: 'Ouvriers Disponibles',
       value: ouvriersDisponibles.toString(),
-      change: '-3',
-      changeType: 'negative',
+      change: `${(ouvriers || []).length} personnes`,
+      changeType: 'positive',
       icon: Users,
       color: 'bg-green-500',
       loading: ouvriersLoading
@@ -108,7 +94,7 @@ export const Dashboard: React.FC = () => {
     {
       title: 'Matériel en Service',
       value: materielEnService.toString(),
-      change: '+5',
+      change: `${(materiel || []).length} engins`,
       changeType: 'positive',
       icon: Wrench,
       color: 'bg-orange-500',
@@ -117,7 +103,7 @@ export const Dashboard: React.FC = () => {
     {
       title: 'Heures Travaillées',
       value: totalHeuresTravaillees.toFixed(1),
-      change: '+15',
+      change: `${(saisiesHeures || []).length} saisies`,
       changeType: 'positive',
       icon: Clock,
       color: 'bg-indigo-500',
@@ -126,17 +112,43 @@ export const Dashboard: React.FC = () => {
   ];
 
   const recentActivities = [
-    { id: 1, type: 'chantier', message: 'Nouveau chantier "Villa Moderne" créé', time: '2h' },
-    { id: 2, type: 'ouvrier', message: 'Jean Dubois a pointé sur le chantier', time: '3h' },
-    { id: 3, type: 'materiel', message: 'Maintenance programmée pour la pelleteuse', time: '5h' },
-    { id: 4, type: 'facture', message: 'Facture FAC-2024-001 payée', time: '1j' }
+    ...(chantiers || []).slice(0, 2).map((chantier) => ({
+      id: `c-${chantier.id}`,
+      type: 'chantier',
+      message: `${chantier.nom} — ${chantier.avancement}% d’avancement`,
+      time: chantier.statut,
+    })),
+    ...(saisiesHeures || []).slice(0, 2).map((saisie) => {
+      const ouvrier = (ouvriers || []).find((item) => item.id === saisie.ouvrierId);
+      return {
+        id: `s-${saisie.id}`,
+        type: 'ouvrier',
+        message: `${ouvrier ? `${ouvrier.prenom} ${ouvrier.nom}` : 'Ouvrier'} : ${saisie.description}`,
+        time: saisie.date,
+      };
+    }),
   ];
 
+  const facturesRetard = (factures || []).filter((facture) => facture.statut === 'retard' || (facture.statut !== 'payee' && facture.statut !== 'annulee' && new Date(facture.dateEcheance) < new Date()));
+  const heuresAValider = (saisiesHeures || []).filter((saisie) => !saisie.valide).length;
+  const materielMaintenance = (materiel || []).filter((item) => item.statut === 'maintenance');
   const alerts = [
-    { id: 1, type: 'warning', message: 'Maintenance requise pour la grue mobile', priority: 'high' },
-    { id: 2, type: 'info', message: '3 factures arrivent à échéance cette semaine', priority: 'medium' },
-    { id: 3, type: 'success', message: 'Chantier "Extension Maison" terminé', priority: 'low' }
+    ...materielMaintenance.map((item) => ({ id: `m-${item.id}`, type: 'warning', message: `${item.nom} est en maintenance`, priority: 'high' })),
+    ...facturesRetard.slice(0, 2).map((facture) => ({ id: `f-${facture.id}`, type: 'warning', message: `Facture ${facture.numero} en retard (${facture.montantTTC.toLocaleString('fr-FR')} €)`, priority: 'high' })),
+    ...(heuresAValider > 0 ? [{ id: 'h-1', type: 'info', message: `${heuresAValider} saisie${heuresAValider > 1 ? 's' : ''} d’heures à valider`, priority: 'medium' }] : []),
+    ...(chantiers || []).filter((chantier) => chantier.statut === 'pause').map((chantier) => ({ id: `p-${chantier.id}`, type: 'info', message: `${chantier.nom} est en pause`, priority: 'medium' })),
   ];
+  if (alerts.length === 0) {
+    alerts.push({ id: 'ok', type: 'success', message: 'Aucune alerte ouverte', priority: 'low' });
+  }
+
+  const chiffreAffaires = (factures || []).filter((facture) => facture.statut === 'payee').reduce((sum, facture) => sum + facture.montantTTC, 0);
+  const tauxOccupation = (ouvriers || []).length > 0
+    ? Math.round((((ouvriers || []).filter((ouvrier) => ouvrier.statut === 'actif').length) / (ouvriers || []).length) * 100)
+    : 0;
+  const tauxMateriel = (materiel || []).length > 0
+    ? Math.round((((materiel || []).filter((item) => item.statut === 'en_service').length) / (materiel || []).length) * 100)
+    : 0;
 
   return (
     <div className="space-y-6">
@@ -175,13 +187,8 @@ export const Dashboard: React.FC = () => {
                 <div>
                   <p className="text-sm font-medium text-gray-600">{stat.title}</p>
                   <p className="text-3xl font-bold text-gray-900">{stat.value}</p>
-                  <div className="flex items-center mt-2">
-                    <span className={`text-sm font-medium ${
-                      stat.changeType === 'positive' ? 'text-green-600' : 'text-red-600'
-                    }`}>
-                      {stat.change}
-                    </span>
-                    <span className="text-sm text-gray-500 ml-1">ce mois</span>
+                  <div className="mt-2">
+                    <span className="text-sm font-medium text-gray-500">{stat.change}</span>
                   </div>
                 </div>
                 <div className={`p-3 rounded-full ${stat.color}`}>
@@ -218,7 +225,7 @@ export const Dashboard: React.FC = () => {
                   </div>
                   <div className="flex-1 min-w-0">
                     <p className="text-sm text-gray-900">{activity.message}</p>
-                    <p className="text-xs text-gray-500">Il y a {activity.time}</p>
+                    <p className="text-xs text-gray-500">{activity.time}</p>
                   </div>
                 </div>
               ))}
@@ -273,25 +280,25 @@ export const Dashboard: React.FC = () => {
         <div className="p-6">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             <div className="text-center">
-              <div className="text-2xl font-bold text-blue-600">75%</div>
-              <div className="text-sm text-gray-600">Taux d'occupation ouvriers</div>
+              <div className="text-2xl font-bold text-blue-600">{tauxOccupation}%</div>
+              <div className="text-sm text-gray-600">Ouvriers actifs</div>
               <div className="w-full bg-gray-200 rounded-full h-2 mt-2">
-                <div className="bg-blue-600 h-2 rounded-full" style={{ width: '75%' }}></div>
+                <div className="bg-blue-600 h-2 rounded-full" style={{ width: `${tauxOccupation}%` }}></div>
               </div>
             </div>
             <div className="text-center">
-              <div className="text-2xl font-bold text-green-600">€127,850</div>
-              <div className="text-sm text-gray-600">Chiffre d'affaires ce mois</div>
+              <div className="text-2xl font-bold text-green-600">{chiffreAffaires.toLocaleString('fr-FR')} €</div>
+              <div className="text-sm text-gray-600">Factures encaissées</div>
               <div className="flex items-center justify-center mt-2">
                 <TrendingUp className="w-4 h-4 text-green-600 mr-1" />
-                <span className="text-sm text-green-600">+12%</span>
+                <span className="text-sm text-green-600">{(factures || []).filter((facture) => facture.statut === 'payee').length} payée(s)</span>
               </div>
             </div>
             <div className="text-center">
-              <div className="text-2xl font-bold text-orange-600">94%</div>
-              <div className="text-sm text-gray-600">Matériel utilisé</div>
+              <div className="text-2xl font-bold text-orange-600">{tauxMateriel}%</div>
+              <div className="text-sm text-gray-600">Matériel en service</div>
               <div className="w-full bg-gray-200 rounded-full h-2 mt-2"> 
-                <div className="bg-orange-600 h-2 rounded-full" style={{ width: `${avgMaterielUtilization}%` }}></div>
+                <div className="bg-orange-600 h-2 rounded-full" style={{ width: `${tauxMateriel}%` }}></div>
               </div>
             </div>
             <div className="text-center">
@@ -299,7 +306,7 @@ export const Dashboard: React.FC = () => {
               <div className="text-sm text-gray-600">Heures travaillées ce mois</div>
               <div className="flex items-center justify-center mt-2">
                 <Clock className="w-4 h-4 text-indigo-600 mr-1" />
-                <span className="text-sm text-indigo-600">+15h</span>
+                <span className="text-sm text-indigo-600">{(saisiesHeures || []).filter((saisie) => saisie.valide).length} validées</span>
               </div>
             </div>
           </div>

@@ -1,6 +1,10 @@
 # Application de Gestion de Chantier
 
-Une application complète de gestion de chantiers de construction avec base de données Supabase. Développée avec React, TypeScript et Tailwind CSS.
+Une application complète de gestion de chantiers de construction. Développée avec React, TypeScript et Tailwind CSS.
+
+Sans configuration Supabase, l’application fonctionne en **mode local** : les données d’exemple sont conservées dans le navigateur. Compte de démonstration : `admin@chantier.com` / `chantier`.
+
+Modules : tableau de bord, chantiers, journal de chantier, photos, ouvriers, matériel, maintenance, petit matériel, clients, devis, facturation, heures, planning, rapports, utilisateurs et paramètres.
 
 ## 🏗️ Fonctionnalités
 

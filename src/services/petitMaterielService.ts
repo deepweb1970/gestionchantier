@@ -1,6 +1,50 @@
 import { supabase } from '../lib/supabase';
 import type { PetitMateriel, PretPetitMateriel } from '../types';
 
+const toPetitMateriel = (row: any): PetitMateriel => ({
+  id: row.id,
+  nom: row.nom,
+  type: row.type,
+  marque: row.marque,
+  modele: row.modele,
+  numeroSerie: row.numero_serie ?? row.numeroSerie ?? '',
+  codeBarre: row.code_barre ?? row.codeBarre ?? '',
+  dateAchat: row.date_achat ?? row.dateAchat ?? '',
+  valeur: Number(row.valeur || 0),
+  statut: row.statut,
+  localisation: row.localisation || '',
+  description: row.description || undefined,
+  quantiteStock: Number(row.quantite_stock ?? row.quantiteStock ?? 0),
+  quantiteDisponible: Number(row.quantite_disponible ?? row.quantiteDisponible ?? 0),
+  seuilAlerte: Number(row.seuil_alerte ?? row.seuilAlerte ?? 0),
+  poids: row.poids ?? undefined,
+  dimensions: row.dimensions || undefined,
+  garantie: row.garantie || undefined,
+  fournisseur: row.fournisseur || undefined,
+  prets: (row.prets_petit_materiel || row.prets || []).map(toPret),
+  createdAt: row.created_at ?? row.createdAt,
+  updatedAt: row.updated_at ?? row.updatedAt,
+});
+
+const toPret = (row: any): PretPetitMateriel => ({
+  id: row.id,
+  petitMaterielId: row.petit_materiel_id ?? row.petitMaterielId,
+  ouvrierId: row.ouvrier_id ?? row.ouvrierId,
+  chantierId: row.chantier_id ?? row.chantierId ?? undefined,
+  dateDebut: row.date_debut ?? row.dateDebut,
+  dateFin: row.date_fin ?? row.dateFin ?? undefined,
+  dateRetourPrevue: row.date_retour_prevue ?? row.dateRetourPrevue,
+  dateRetourEffective: row.date_retour_effective ?? row.dateRetourEffective ?? undefined,
+  quantite: Number(row.quantite || 0),
+  statut: row.statut,
+  notes: row.notes || undefined,
+  etatDepart: row.etat_depart ?? row.etatDepart,
+  etatRetour: row.etat_retour ?? row.etatRetour ?? undefined,
+  petitMaterielNom: row.petit_materiel?.nom ?? row.petitMaterielNom,
+  ouvrierNom: row.ouvriers ? `${row.ouvriers.prenom} ${row.ouvriers.nom}` : row.ouvrierNom,
+  chantierNom: row.chantiers?.nom ?? row.chantierNom,
+});
+
 export class PetitMaterielService {
   // CRUD pour petit matériel
   static async getAll(): Promise<PetitMateriel[]> {
@@ -18,10 +62,7 @@ export class PetitMaterielService {
         throw error;
       }
       
-      return (data || []).map(item => ({
-        ...item,
-        prets: item.prets_petit_materiel || []
-      }));
+      return (data || []).map(toPetitMateriel);
     } catch (error) {
       console.error('Erreur dans PetitMaterielService.getAll:', error);
       throw error;
@@ -47,10 +88,7 @@ export class PetitMaterielService {
         throw error;
       }
       
-      return {
-        ...data,
-        prets: data.prets_petit_materiel || []
-      };
+      return toPetitMateriel(data);
     } catch (error) {
       console.error('Erreur dans PetitMaterielService.getById:', error);
       throw error;
@@ -89,7 +127,7 @@ export class PetitMaterielService {
         throw error;
       }
       
-      return { ...data, prets: [] };
+      return toPetitMateriel(data);
     } catch (error) {
       console.error('Erreur dans PetitMaterielService.create:', error);
       throw error;
@@ -131,7 +169,7 @@ export class PetitMaterielService {
         throw error;
       }
       
-      return { ...data, prets: [] };
+      return toPetitMateriel(data);
     } catch (error) {
       console.error('Erreur dans PetitMaterielService.update:', error);
       throw error;
@@ -174,10 +212,7 @@ export class PetitMaterielService {
         throw error;
       }
       
-      return {
-        ...data,
-        prets: data.prets_petit_materiel || []
-      };
+      return toPetitMateriel(data);
     } catch (error) {
       console.error('Erreur dans PetitMaterielService.getByBarcode:', error);
       throw error;
@@ -197,7 +232,7 @@ export class PetitMaterielService {
         throw error;
       }
       
-      return (data || []).map(item => ({ ...item, prets: [] }));
+      return (data || []).map(toPetitMateriel);
     } catch (error) {
       console.error('Erreur dans PetitMaterielService.getLowStock:', error);
       throw error;
@@ -224,12 +259,7 @@ export class PretPetitMaterielService {
         throw error;
       }
       
-      return (data || []).map(item => ({
-        ...item,
-        petitMaterielNom: item.petit_materiel?.nom,
-        ouvrierNom: item.ouvriers ? `${item.ouvriers.prenom} ${item.ouvriers.nom}` : '',
-        chantierNom: item.chantiers?.nom
-      }));
+      return (data || []).map(toPret);
     } catch (error) {
       console.error('Erreur dans PretPetitMaterielService.getAll:', error);
       throw error;
@@ -262,7 +292,7 @@ export class PretPetitMaterielService {
         throw error;
       }
       
-      return { ...data, petitMaterielId: data.petit_materiel_id, ouvrierId: data.ouvrier_id, chantierId: data.chantier_id };
+      return toPret(data);
     } catch (error) {
       console.error('Erreur dans PretPetitMaterielService.create:', error);
       throw error;
@@ -290,7 +320,7 @@ export class PretPetitMaterielService {
         throw error;
       }
       
-      return { ...data, petitMaterielId: data.petit_materiel_id, ouvrierId: data.ouvrier_id, chantierId: data.chantier_id };
+      return toPret(data);
     } catch (error) {
       console.error('Erreur dans PretPetitMaterielService.update:', error);
       throw error;
@@ -315,12 +345,7 @@ export class PretPetitMaterielService {
         throw error;
       }
       
-      return (data || []).map(item => ({
-        ...item,
-        petitMaterielNom: item.petit_materiel?.nom,
-        ouvrierNom: item.ouvriers ? `${item.ouvriers.prenom} ${item.ouvriers.nom}` : '',
-        chantierNom: item.chantiers?.nom
-      }));
+      return (data || []).map(toPret);
     } catch (error) {
       console.error('Erreur dans PretPetitMaterielService.getActiveLoans:', error);
       throw error;
@@ -345,12 +370,7 @@ export class PretPetitMaterielService {
         throw error;
       }
       
-      return (data || []).map(item => ({
-        ...item,
-        petitMaterielNom: item.petit_materiel?.nom,
-        ouvrierNom: item.ouvriers ? `${item.ouvriers.prenom} ${item.ouvriers.nom}` : '',
-        chantierNom: item.chantiers?.nom
-      }));
+      return (data || []).map(toPret);
     } catch (error) {
       console.error('Erreur dans PretPetitMaterielService.getOverdueLoans:', error);
       throw error;

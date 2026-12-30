@@ -18,6 +18,10 @@ import { Planning } from './components/Sections/Planning';
 import { ParametresHeuresSup } from './components/Sections/ParametresHeuresSup';
 import { MaintenanceSection } from './components/Sections/Maintenance';
 import { PetitMaterielSection } from './components/Sections/PetitMateriel';
+import { DevisSection } from './components/Sections/Devis';
+import { JournalChantier } from './components/Sections/JournalChantier';
+import { isLocalMode } from './lib/supabase';
+import { resetLocalDatabase } from './lib/localSupabase';
 
 function App() {
   const { user, loading } = useAuth();
@@ -96,8 +100,12 @@ function App() {
         return <MaterielSection />;
       case 'clients':
         return <Clients />;
+      case 'devis':
+        return <DevisSection />;
       case 'facturation':
         return <Facturation />;
+      case 'journal':
+        return <JournalChantier />;
       case 'heures':
         return <SaisieHeures />;
       case 'rapports':
@@ -152,6 +160,22 @@ function App() {
             onMenuToggle={toggleSidebar}
             onNavigate={handleNavigate}
           />
+          {isLocalMode && (
+            <div className="bg-amber-50 border-b border-amber-100 px-6 py-2 text-xs text-amber-900 flex flex-wrap items-center justify-between gap-2">
+              <span>Mode local : les données restent dans ce navigateur. Aucun serveur distant n’est requis.</span>
+              <button
+                className="text-blue-700 hover:underline"
+                onClick={() => {
+                  if (confirm('Réinitialiser les données d’exemple ?')) {
+                    resetLocalDatabase();
+                    window.location.reload();
+                  }
+                }}
+              >
+                Réinitialiser les données d’exemple
+              </button>
+            </div>
+          )}
           <main className="p-6">
             <div className="max-w-7xl mx-auto">
               {renderContent()}

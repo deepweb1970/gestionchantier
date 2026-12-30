@@ -11,11 +11,20 @@ import {
   Clock, 
   BarChart3 
 } from 'lucide-react';
-import { mockChantiers, mockOuvriers, mockMateriel, mockClients, mockFactures, mockSaisiesHeures, mockPlanningEvents } from '../../data/mockData';
+import { chantierService } from '../../services/chantierService';
+import { ouvrierService } from '../../services/ouvrierService';
+import { materielService } from '../../services/materielService';
+import { clientService } from '../../services/clientService';
+import { factureService } from '../../services/factureService';
+import { saisieHeureService } from '../../services/saisieHeureService';
+import { planningService } from '../../services/planningService';
+import { devisService } from '../../services/devisService';
+import { Chantier, Ouvrier, Materiel, Client, Facture, SaisieHeure, PlanningEvent } from '../../types';
+import { Devis } from '../../services/devisService';
 
 interface SearchResult {
   id: string;
-  type: 'chantier' | 'ouvrier' | 'materiel' | 'client' | 'facture' | 'saisie' | 'planning';
+  type: 'chantier' | 'ouvrier' | 'materiel' | 'client' | 'facture' | 'saisie' | 'planning' | 'devis';
   title: string;
   subtitle: string;
   description: string;
@@ -33,6 +42,37 @@ export const GlobalSearch: React.FC<GlobalSearchProps> = ({ isOpen, onClose, onN
   const [searchTerm, setSearchTerm] = useState('');
   const [results, setResults] = useState<SearchResult[]>([]);
   const [selectedIndex, setSelectedIndex] = useState(0);
+  const [chantiers, setChantiers] = useState<Chantier[]>([]);
+  const [ouvriers, setOuvriers] = useState<Ouvrier[]>([]);
+  const [materiel, setMateriel] = useState<Materiel[]>([]);
+  const [clients, setClients] = useState<Client[]>([]);
+  const [factures, setFactures] = useState<Facture[]>([]);
+  const [saisies, setSaisies] = useState<SaisieHeure[]>([]);
+  const [planning, setPlanning] = useState<PlanningEvent[]>([]);
+  const [devis, setDevis] = useState<Devis[]>([]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    Promise.all([
+      chantierService.getAll(),
+      ouvrierService.getAll(),
+      materielService.getAll(),
+      clientService.getAll(),
+      factureService.getAll(),
+      saisieHeureService.getAll(),
+      planningService.getAll(),
+      devisService.getAll(),
+    ]).then(([c, o, m, cl, f, s, p, d]) => {
+      setChantiers(c);
+      setOuvriers(o);
+      setMateriel(m);
+      setClients(cl);
+      setFactures(f);
+      setSaisies(s);
+      setPlanning(p);
+      setDevis(d);
+    }).catch((error) => console.error('Recherche indisponible:', error));
+  }, [isOpen]);
 
   useEffect(() => {
     if (searchTerm.length < 2) {
@@ -44,7 +84,7 @@ export const GlobalSearch: React.FC<GlobalSearchProps> = ({ isOpen, onClose, onN
     const term = searchTerm.toLowerCase();
 
     // Recherche dans les chantiers
-    mockChantiers.forEach(chantier => {
+    chantiers.forEach(chantier => {
       if (chantier.nom.toLowerCase().includes(term) || 
           chantier.client.toLowerCase().includes(term) ||
           chantier.adresse.toLowerCase().includes(term)) {
@@ -61,7 +101,7 @@ export const GlobalSearch: React.FC<GlobalSearchProps> = ({ isOpen, onClose, onN
     });
 
     // Recherche dans les ouvriers
-    mockOuvriers.forEach(ouvrier => {
+    ouvriers.forEach(ouvrier => {
       if (`${ouvrier.prenom} ${ouvrier.nom}`.toLowerCase().includes(term) ||
           ouvrier.qualification.toLowerCase().includes(term) ||
           ouvrier.email.toLowerCase().includes(term)) {
@@ -78,16 +118,16 @@ export const GlobalSearch: React.FC<GlobalSearchProps> = ({ isOpen, onClose, onN
     });
 
     // Recherche dans le matériel
-    mockMateriel.forEach(materiel => {
-      if (materiel.nom.toLowerCase().includes(term) ||
-          materiel.marque.toLowerCase().includes(term) ||
-          materiel.type.toLowerCase().includes(term)) {
+    materiel.forEach(item => {
+      if (item.nom.toLowerCase().includes(term) ||
+          item.marque.toLowerCase().includes(term) ||
+          item.type.toLowerCase().includes(term)) {
         searchResults.push({
-          id: materiel.id,
+          id: item.id,
           type: 'materiel',
-          title: materiel.nom,
-          subtitle: `${materiel.marque} ${materiel.modele}`,
-          description: materiel.type,
+          title: item.nom,
+          subtitle: `${item.marque} ${item.modele}`,
+          description: item.type,
           icon: Wrench,
           color: 'text-orange-600'
         });
@@ -95,7 +135,7 @@ export const GlobalSearch: React.FC<GlobalSearchProps> = ({ isOpen, onClose, onN
     });
 
     // Recherche dans les clients
-    mockClients.forEach(client => {
+    clients.forEach(client => {
       if (client.nom.toLowerCase().includes(term) ||
           client.email.toLowerCase().includes(term) ||
           client.contactPrincipal.toLowerCase().includes(term)) {
@@ -112,8 +152,8 @@ export const GlobalSearch: React.FC<GlobalSearchProps> = ({ isOpen, onClose, onN
     });
 
     // Recherche dans les factures
-    mockFactures.forEach(facture => {
-      const client = mockClients.find(c => c.id === facture.clientId);
+    factures.forEach(facture => {
+      const client = clients.find(c => c.id === facture.clientId);
       if (facture.numero.toLowerCase().includes(term) ||
           client?.nom.toLowerCase().includes(term)) {
         searchResults.push({
@@ -129,9 +169,9 @@ export const GlobalSearch: React.FC<GlobalSearchProps> = ({ isOpen, onClose, onN
     });
 
     // Recherche dans les saisies d'heures
-    mockSaisiesHeures.forEach(saisie => {
-      const ouvrier = mockOuvriers.find(o => o.id === saisie.ouvrierId);
-      const chantier = mockChantiers.find(c => c.id === saisie.chantierId);
+    saisies.forEach(saisie => {
+      const ouvrier = ouvriers.find(o => o.id === saisie.ouvrierId);
+      const chantier = chantiers.find(c => c.id === saisie.chantierId);
       if (ouvrier && (`${ouvrier.prenom} ${ouvrier.nom}`.toLowerCase().includes(term) ||
           chantier?.nom.toLowerCase().includes(term) ||
           saisie.description.toLowerCase().includes(term))) {
@@ -148,7 +188,7 @@ export const GlobalSearch: React.FC<GlobalSearchProps> = ({ isOpen, onClose, onN
     });
 
     // Recherche dans le planning
-    mockPlanningEvents.forEach(event => {
+    planning.forEach(event => {
       if (event.titre.toLowerCase().includes(term) ||
           event.description.toLowerCase().includes(term)) {
         searchResults.push({
@@ -163,9 +203,23 @@ export const GlobalSearch: React.FC<GlobalSearchProps> = ({ isOpen, onClose, onN
       }
     });
 
-    setResults(searchResults.slice(0, 10));
+    devis.forEach(item => {
+      if (item.numero.toLowerCase().includes(term) || (item.clientNom || '').toLowerCase().includes(term)) {
+        searchResults.push({
+          id: item.id,
+          type: 'devis',
+          title: item.numero,
+          subtitle: item.clientNom || '',
+          description: `${item.montantTTC.toLocaleString('fr-FR')} € - ${item.statut}`,
+          icon: FileText,
+          color: 'text-emerald-600'
+        });
+      }
+    });
+
+    setResults(searchResults.slice(0, 12));
     setSelectedIndex(0);
-  }, [searchTerm]);
+  }, [searchTerm, chantiers, ouvriers, materiel, clients, factures, saisies, planning, devis]);
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'ArrowDown') {
@@ -189,7 +243,8 @@ export const GlobalSearch: React.FC<GlobalSearchProps> = ({ isOpen, onClose, onN
       client: 'clients',
       facture: 'facturation',
       saisie: 'heures',
-      planning: 'planning'
+      planning: 'planning',
+      devis: 'devis'
     };
     
     onNavigate(sectionMap[result.type], result.id);
